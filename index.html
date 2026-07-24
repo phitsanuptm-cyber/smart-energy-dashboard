@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Energy Dashboard</title>
+  
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Custom CSS for utility classes like hiding scrollbars -->
+  <style>
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "recharts": "https://esm.sh/recharts@2.12.0?deps=react@18.2.0,react-dom@18.2.0",
+        "lucide-react": "https://esm.sh/lucide-react@0.364.0?deps=react@18.2.0",
+        "firebase/app": "https://esm.sh/firebase@10.10.0/app",
+        "firebase/auth": "https://esm.sh/firebase@10.10.0/auth",
+        "firebase/firestore": "https://esm.sh/firebase@10.10.0/firestore"
+      }
+    }
+  </script>
+
+  <!-- Load Babel compiler for parsing JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <!-- Root element for React application -->
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import React, { useState, useMemo, useEffect, useRef } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { 
+      BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+      PieChart, Pie, Cell, LineChart, Line, AreaChart, Area
+    } from 'recharts';
+    import { 
+      Zap, Save, Trash2, BarChart3, List, Plus, Flame, Droplets, Sun, CheckCircle2, 
+      Bot, Send, Loader2, Fuel, Share2, Users, Download, TrendingUp, AlertTriangle, 
+      ShieldCheck, RefreshCw, Calculator, FileText, Calendar, CloudLightning
+    } from 'lucide-react';
+    import { initializeApp } from 'firebase/app';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'firebase/auth';
+    import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
+
+    const appId = typeof window.__app_id !== 'undefined' ? window.__app_id : 'default-app-id';
+    const firebaseConfig = typeof window.__firebase_config !== 'undefined' ? JSON.parse(window.__firebase_config) : {};
+
+    let app, auth, db;
+    try {
+      if (Object.keys(firebaseConfig).length > 0) {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+      }
+    } catch (e) {
+      console.error("Firebase initialization error:", e);
+    }
+
+    const INITIAL_RECORDS = [
+      { 
+        record_month: '2024-01', 
+        elec_peak_kw: 1250, elec_pf: 0.88, elec_kwh: 450000, elec_cost: 1800000,
+        fuel_kg: 5000, fuel_cost: 45000,
+        oil_litre: 2500, oil_cost: 75000,
+        water_m3: 3200, water_cost: 64000,
+        solar_kwh: 85000, solar_cost: 0,
+        sub_waste_kwh: 120000, sub_waste_cost: 480000,
+        sub_s1_s4_kwh: 90000, sub_s1_s4_cost: 360000,
+        sub_s5_s7_kwh: 75000, sub_s5_s7_cost: 300000,
+        sub_s8_s10_kwh: 65000, sub_s8_s10_cost: 260000,
+        sub_crane_kwh: 50000, sub_crane_cost: 200000
+      },
+      { 
+        record_month: '2024-02', 
+        elec_peak_kw: 1300, elec_pf: 0.90, elec_kwh: 480000, elec_cost: 1920000,
+        fuel_kg: 5200, fuel_cost: 46800,
+        oil_litre: 2800, oil_cost: 84000,
+        water_m3: 3400, water_cost: 68000,
+        solar_kwh: 95000, solar_cost: 0,
+        sub_waste_kwh: 125000, sub_waste_cost: 500000,
+        sub_s1_s4_kwh: 95000, sub_s1_s4_cost: 380000,
+        sub_s5_s7_kwh: 80000, sub_s5_s7_cost: 320000,
+        sub_s8_s10_kwh: 70000, sub_s8_s10_cost: 280000,
+        sub_crane_kwh: 55000, sub_crane_cost: 220000
+      },
+      { 
+        record_month: '2024-03', 
+        elec_peak_kw: 1420, elec_pf: 0.85, elec_kwh: 510000, elec_cost: 2150000,
+        fuel_kg: 5500, fuel_cost: 51000,
+        oil_litre: 3100, oil_cost: 96000,
+        water_m3: 3900, water_cost: 78000,
+        solar_kwh: 110000, solar_cost: 0,
+        sub_waste_kwh: 135000, sub_waste_cost: 560000,
+        sub_s1_s4_kwh: 102000, sub_s1_s4_cost: 410000,
+        sub_s5_s7_kwh: 88000, sub_s5_s7_cost: 350000,
+        sub_s8_s10_kwh: 75000, sub_s8_s10_cost: 300000,
+        sub_crane_kwh: 60000, sub_crane_cost: 240000
+      }
+    ];
+
+    const DONUT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+    const INITIAL_FORM_STATE = {
+      record_month: new Date().toISOString().slice(0, 7),
+      elec_peak_kw: '', elec_pf: '', elec_kwh: '', elec_cost: '',
+      fuel_kg: '', fuel_cost: '',
+      oil_litre: '', oil_cost: '',
+      water_m3: '', water_cost: '',
+      solar_kwh: '', solar_cost: '',
+      sub_waste_kwh: '', sub_waste_cost: '',
+      sub_s1_s4_kwh: '', sub_s1_s4_cost: '',
+      sub_s5_s7_kwh: '', sub_s5_s7_cost: '',
+      sub_s8_s10_kwh: '', sub_s8_s10_cost: '',
+      sub_crane_kwh: '', sub_crane_cost: ''
+    };
+
+    const formatThaiMonth = (recordMonthStr) => {
+      if (!recordMonthStr || !recordMonthStr.includes('-')) return recordMonthStr;
+      const parts = recordMonthStr.split('-');
+      const monthNum = parseInt(parts[1], 10);
+      const thaiMonths = [
+        '', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 
+        'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+      ];
+      if (monthNum >= 1 && monthNum <= 12) {
+        const yearShort = parts[0] ? ` (${parts[0].slice(2)})` : '';
+        return `${thaiMonths[monthNum]}${yearShort}`;
+      }
+      return recordMonthStr;
+    };
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [user, setUser] = useState(null);
+      // Initialize with mock data if firebase is not available
+      const [records, setRecords] = useState(INITIAL_RECORDS);
+      const [isLoadingRecords, setIsLoadingRecords] = useState(!db);
+      const [selectedMonthFilter, setSelectedMonthFilter] = useState('');
+      const [chartViewMode, setChartViewMode] = useState('month'); 
+      const [donutViewMode, setDonutViewMode] = useState('month');
+      const [toastMessage, setToastMessage] = useState(null);
+
+      // AI Assistant States
+      const [chatMessages, setChatMessages] = useState([
+        { role: 'model', text: 'สวัสดีครับ! ผมคือ AI Energy & Cost Consultant พร้อมช่วยวิเคราะห์ข้อมูลการใช้พลังงาน เชื้อเพลิง แนะนำมาตรการประหยัดพลังงาน และคำนวณความคุ้มค่าของการลงทุน Solar Rooftop ในโรงงานของคุณครับ' }
+      ]);
+      const [chatInput, setChatInput] = useState('');
+      const [isAiLoading, setIsAiLoading] = useState(false);
+      const chatEndRef = useRef(null);
+
+      // Tariff Calculator State
+      const [calcTariffType, setCalcTariffType] = useState('tou');
+      const [calcKwh, setCalcKwh] = useState(150000);
+      const [calcPeakKw, setCalcPeakKw] = useState(500);
+
+      const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+
+      useEffect(() => {
+        if (!auth) return;
+        const initAuth = async () => {
+          try {
+            if (typeof window.__initial_auth_token !== 'undefined' && window.__initial_auth_token) {
+              await signInWithCustomToken(auth, window.__initial_auth_token);
+            } else {
+              await signInAnonymously(auth);
+            }
+          } catch (err) {
+            try { await signInAnonymously(auth); } catch (e) {}
+          }
+        };
+        initAuth();
+        const unsubscribeAuth = auth.onAuthStateChanged((u) => setUser(u));
+        return () => unsubscribeAuth();
+      }, []);
+
+      useEffect(() => {
+        if (!db || !user) {
+          setIsLoadingRecords(false);
+          return;
+        }
+        setIsLoadingRecords(true);
+        const recordsCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'records');
+        
+        const unsubscribe = onSnapshot(recordsCollectionRef, 
+          (snapshot) => {
+            const loadedRecords = [];
+            snapshot.forEach((docSnap) => {
+              loadedRecords.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            
+            if (loadedRecords.length === 0) {
+              INITIAL_RECORDS.forEach(async (rec) => {
+                try { await addDoc(recordsCollectionRef, rec); } catch (e) {}
+              });
+            } else {
+              loadedRecords.sort((a, b) => (a.record_month || '').localeCompare(b.record_month || ''));
+              setRecords(loadedRecords);
+            }
+            setIsLoadingRecords(false);
+          },
+          (error) => { setIsLoadingRecords(false); }
+        );
+
+        return () => unsubscribe();
+      }, [db, user]);
+
+      useEffect(() => {
+        if (chatEndRef.current) {
+          chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, [chatMessages]);
+
+      const showToast = (msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3000);
+      };
+
+      const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+      };
+
+      const handleAddRecord = async (e) => {
+        e.preventDefault();
+        
+        const newRecord = {
+          ...Object.fromEntries(Object.entries(formData).map(([k, v]) => [k, k === 'record_month' ? v : Number(v) || 0])),
+          id: Date.now().toString()
+        };
+
+        if (db && user) {
+          try {
+            newRecord.createdBy = user.uid;
+            newRecord.createdAt = Date.now();
+            const recordsCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'records');
+            await addDoc(recordsCollectionRef, newRecord);
+            setFormData({ ...INITIAL_FORM_STATE, record_month: new Date().toISOString().slice(0, 7) });
+            showToast('บันทึกและแชร์ข้อมูลสำเร็จเรียบร้อยแล้ว!');
+            setActiveTab('dashboard');
+          } catch (err) {
+            showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+          }
+        } else {
+          // Local fallback
+          setRecords(prev => [...prev, newRecord].sort((a, b) => (a.record_month || '').localeCompare(b.record_month || '')));
+          setFormData({ ...INITIAL_FORM_STATE, record_month: new Date().toISOString().slice(0, 7) });
+          showToast('บันทึกข้อมูลสำเร็จ (Local mode)!');
+          setActiveTab('dashboard');
+        }
+      };
+
+      const deleteRecord = async (id) => {
+        if (db && user) {
+          try {
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'records', id);
+            await deleteDoc(docRef);
+            showToast('ลบข้อมูลเรียบร้อยแล้ว');
+          } catch (err) {
+            showToast('เกิดข้อผิดพลาดในการลบข้อมูล');
+          }
+        } else {
+          // Local fallback
+          setRecords(prev => prev.filter(r => r.id !== id));
+          showToast('ลบข้อมูลเรียบร้อยแล้ว (Local mode)');
+        }
+      };
+
+      const handleShareLink = () => {
+        const url = window.location.href;
+        const textArea = document.createElement("textarea");
+        textArea.value = url;
+        textArea.style.position = "fixed";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          showToast('คัดลอกลิงก์แชร์สำเร็จ! ส่งให้ผู้อื่นเปิดดูข้อมูลร่วมกันได้เลย');
+        } catch (err) {
+          showToast('เกิดข้อผิดพลาดในการคัดลอกลิงก์');
+        }
+        document.body.removeChild(textArea);
+      };
+
+      const filteredRecords = useMemo(() => {
+        if (!selectedMonthFilter) return records;
+        return records.filter(r => r.record_month === selectedMonthFilter);
+      }, [records, selectedMonthFilter]);
+
+      const yearlyChartData = useMemo(() => {
+        const map = {};
+        records.forEach(r => {
+          const year = r.record_month ? r.record_month.slice(0, 4) : 'unknown';
+          if (!map[year]) {
+            map[year] = { record_month: `ปี ${year}`, elec_kwh: 0, solar_kwh: 0, elec_cost: 0, isYearSummary: true };
+          }
+          map[year].elec_kwh += Number(r.elec_kwh) || 0;
+          map[year].solar_kwh += Number(r.solar_kwh) || 0;
+          map[year].elec_cost += Number(r.elec_cost) || 0;
+        });
+        return Object.values(map).sort((a, b) => a.record_month.localeCompare(b.record_month));
+      }, [records]);
+
+      const chartDataFormatted = useMemo(() => {
+        const sourceData = chartViewMode === 'year' ? yearlyChartData : filteredRecords;
+        return sourceData.map(item => ({
+          ...item,
+          display_month: item.isYearSummary ? item.record_month : formatThaiMonth(item.record_month)
+        }));
+      }, [chartViewMode, yearlyChartData, filteredRecords]);
+
+      const latestRecord = filteredRecords[filteredRecords.length - 1] || records[records.length - 1] || {};
+
+      const donutData = useMemo(() => {
+        if (donutViewMode === 'month') {
+          return [
+            { name: 'อบกาก', value: Number(latestRecord.sub_waste_kwh) || 0 },
+            { name: 'โกดัง S1-S4', value: Number(latestRecord.sub_s1_s4_kwh) || 0 },
+            { name: 'โกดัง S5-S7', value: Number(latestRecord.sub_s5_s7_kwh) || 0 },
+            { name: 'โกดัง S8-S10', value: Number(latestRecord.sub_s8_s10_kwh) || 0 },
+            { name: 'โรงเครน', value: Number(latestRecord.sub_crane_kwh) || 0 },
+          ].filter(item => item.value > 0);
+        } else {
+          const totals = {
+            sub_waste_kwh: 0,
+            sub_s1_s4_kwh: 0,
+            sub_s5_s7_kwh: 0,
+            sub_s8_s10_kwh: 0,
+            sub_crane_kwh: 0
+          };
+          records.forEach(r => {
+            totals.sub_waste_kwh += Number(r.sub_waste_kwh) || 0;
+            totals.sub_s1_s4_kwh += Number(r.sub_s1_s4_kwh) || 0;
+            totals.sub_s5_s7_kwh += Number(r.sub_s5_s7_kwh) || 0;
+            totals.sub_s8_s10_kwh += Number(r.sub_s8_s10_kwh) || 0;
+            totals.sub_crane_kwh += Number(r.sub_crane_kwh) || 0;
+          });
+          return [
+            { name: 'อบกาก', value: totals.sub_waste_kwh },
+            { name: 'โกดัง S1-S4', value: totals.sub_s1_s4_kwh },
+            { name: 'โกดัง S5-S7', value: totals.sub_s5_s7_kwh },
+            { name: 'โกดัง S8-S10', value: totals.sub_s8_s10_kwh },
+            { name: 'โรงเครน', value: totals.sub_crane_kwh },
+          ].filter(item => item.value > 0);
+        }
+      }, [donutViewMode, latestRecord, records]);
+
+      const handleSendMessage = async (customPrompt = null) => {
+        const promptToSend = customPrompt || chatInput;
+        if (!promptToSend.trim() || isAiLoading) return;
+
+        const newMessages = [...chatMessages, { role: 'user', text: promptToSend }];
+        setChatMessages(newMessages);
+        if (!customPrompt) setChatInput('');
+        setIsAiLoading(true);
+
+        const apiKey = ""; 
+
+        try {
+          const systemPrompt = `คุณคือผู้เชี่ยวชาญระดับสูงด้านวิศวกรรมพลังงานและลดต้นทุนในโรงงานอุตสาหกรรม ข้อมูลสถิติจริงในระบบปัจจุบันมีดังนี้: ${JSON.stringify(records)}`;
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+          if(apiKey === "") {
+             setTimeout(() => {
+                setChatMessages(prev => [...prev, { role: 'model', text: 'ไม่ได้ตั้งค่า API Key เอาไว้ ทำให้ไม่สามารถเชื่อมต่อกับ Gemini API จริงได้ แต่คุณสามารถตั้งค่า Key ได้ในโค้ดเพื่อใช้งานระบบนี้อย่างเต็มรูปแบบครับ' }]);
+                setIsAiLoading(false);
+             }, 1000);
+             return;
+          }
+
+          const payload = {
+            contents: newMessages.map(m => ({
+              role: m.role === 'user' ? 'user' : 'model',
+              parts: [{ text: m.text }]
+            })),
+            systemInstruction: {
+              parts: [{ text: systemPrompt }]
+            }
+          };
+
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const result = await response.json();
+          const candidate = result.candidates?.[0];
+
+          if (candidate && candidate.content?.parts?.[0]?.text) {
+            setChatMessages(prev => [...prev, { role: 'model', text: candidate.content.parts[0].text }]);
+          } else {
+            setChatMessages(prev => [...prev, { role: 'model', text: 'ขออภัยครับ เกิดข้อผิดพลาดในการประมวลผลคำตอบจาก AI' }]);
+          }
+        } catch (error) {
+          setChatMessages(prev => [...prev, { role: 'model', text: 'ไม่สามารถเชื่อมต่อกับ Gemini API ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ' }]);
+        } finally {
+          setIsAiLoading(false);
+        }
+      };
+
+      const DashboardView = () => {
+        const totalElecCost = Number(latestRecord.elec_cost) || 0;
+        const totalFuelCost = Number(latestRecord.fuel_cost) || 0;
+        const totalOilCost = Number(latestRecord.oil_cost) || 0;
+        const totalWaterCost = Number(latestRecord.water_cost) || 0;
+        const grandTotalCost = totalElecCost + totalFuelCost + totalOilCost + totalWaterCost;
+
+        return (
+          <div className="space-y-6 pb-24 md:pb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100 gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                  <TrendingUp className="w-6 h-6 text-blue-600" /> แดชบอร์ดพลังงานและทรัพยากรอัจฉริยะ
+                </h2>
+                <p className="text-sm text-slate-500 mt-0.5">ข้อมูลซิงค์แบบเรียลไทม์ผ่านคลาวด์สำหรับทีมงานโรงงาน</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button 
+                  onClick={handleShareLink} 
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-2xl font-semibold text-sm flex items-center gap-2 shadow-sm transition-all"
+                >
+                  <Share2 className="w-4 h-4" /> แชร์ลิงก์
+                </button>
+                <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-2xl border border-slate-100">
+                  <label className="text-xs font-semibold text-slate-600 px-2 hidden sm:block">กรองรอบเดือน:</label>
+                  <input 
+                    type="month" 
+                    value={selectedMonthFilter} 
+                    onChange={(e) => setSelectedMonthFilter(e.target.value)}
+                    className="border border-slate-200 bg-white rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  {selectedMonthFilter && (
+                    <button onClick={() => setSelectedMonthFilter('')} className="text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl transition-colors">
+                      ล้าง
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {isLoadingRecords ? (
+              <div className="flex items-center justify-center p-16 bg-white rounded-3xl border border-slate-100">
+                <Loader2 className="w-8 h-8 animate-spin text-blue-600 mr-3" />
+                <span className="text-slate-600 font-medium">กำลังโหลดข้อมูลคลาวด์...</span>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                  <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1 hover:shadow-md">
+                    <div className="flex justify-between items-center"><span className="p-2.5 bg-amber-50 text-amber-600 rounded-2xl"><Zap className="w-5 h-5"/></span><span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-lg">ไฟฟ้าหลัก</span></div>
+                    <div>
+                      <p className="text-xs text-slate-400 font-medium">พลังงาน (kWh)</p>
+                      <h4 className="text-lg font-bold text-slate-800">{Number(latestRecord.elec_kwh || 0).toLocaleString()}</h4>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1 hover:shadow-md">
+                    <div className="flex justify-between items-center"><span className="p-2.5 bg-emerald-50 text-emerald-600 rounded-2xl"><Sun className="w-5 h-5"/></span><span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">Solar Cell</span></div>
+                    <div>
+                      <p className="text-xs text-slate-400 font-medium">ผลิตได้ (kWh)</p>
+                      <h4 className="text-lg font-bold text-slate-800">{Number(latestRecord.solar_kwh || 0).toLocaleString()}</h4>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1 hover:shadow-md">
+                    <div className="flex justify-between items-center"><span className="p-2.5 bg-orange-50 text-orange-600 rounded-2xl"><Flame className="w-5 h-5"/></span><span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-lg">ไม้ฟืน</span></div>
+                    <div>
+                      <p className="text-xs text-slate-400 font-medium">ปริมาณ (กก.)</p>
+                      <h4 className="text-lg font-bold text-slate-800">{Number(latestRecord.fuel_kg || 0).toLocaleString()}</h4>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1 hover:shadow-md">
+                    <div className="flex justify-between items-center"><span className="p-2.5 bg-indigo-50 text-indigo-600 rounded-2xl"><Fuel className="w-5 h-5"/></span><span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">น้ำมัน</span></div>
+                    <div>
+                      <p className="text-xs text-slate-400 font-medium">ปริมาณ (ลิตร)</p>
+                      <h4 className="text-lg font-bold text-slate-800">{Number(latestRecord.oil_litre || 0).toLocaleString()}</h4>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1 hover:shadow-md col-span-2 md:col-span-1">
+                    <div className="flex justify-between items-center"><span className="p-2.5 bg-blue-50 text-blue-600 rounded-2xl"><Droplets className="w-5 h-5"/></span><span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">น้ำประปา</span></div>
+                    <div>
+                      <p className="text-xs text-slate-400 font-medium">ปริมาณ (คิว)</p>
+                      <h4 className="text-lg font-bold text-slate-800">{Number(latestRecord.water_m3 || 0).toLocaleString()}</h4>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white p-6 md:p-8 rounded-3xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6 overflow-hidden relative group">
+                  <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 group-hover:opacity-30 transition-opacity"></div>
+                  <div className="space-y-2 relative z-10">
+                    <span className="bg-blue-500/30 text-blue-300 px-3 py-1 rounded-full text-xs font-semibold border border-blue-400/30 shadow-inner">
+                      สรุปต้นทุนพลังงานรอบเดือน: {latestRecord.record_month ? formatThaiMonth(latestRecord.record_month) : 'ปัจจุบัน'}
+                    </span>
+                    <h3 className="text-3xl md:text-4xl font-extrabold tracking-tight">฿{grandTotalCost.toLocaleString()}</h3>
+                    <p className="text-xs md:text-sm text-slate-300 max-w-md">รวมค่าไฟฟ้า, เชื้อเพลิงไม้ฟืน, น้ำมัน และน้ำประปาทั้งหมดในเดือนล่าสุด</p>
+                  </div>
+                  <div className="flex flex-wrap gap-3 relative z-10">
+                    <div className="bg-white/10 backdrop-blur-md px-5 py-4 rounded-2xl border border-white/10 shadow-lg">
+                      <p className="text-xs text-slate-300 mb-1">ค่าไฟฟ้าหลัก</p>
+                      <p className="text-lg font-bold text-amber-300">฿{totalElecCost.toLocaleString()}</p>
+                    </div>
+                    <div className="bg-white/10 backdrop-blur-md px-5 py-4 rounded-2xl border border-white/10 shadow-lg">
+                      <p className="text-xs text-slate-300 mb-1">ค่าไม้ฟืน+น้ำมัน</p>
+                      <p className="text-lg font-bold text-orange-300">฿{(totalFuelCost + totalOilCost).toLocaleString()}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col h-[420px]">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3 shrink-0">
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-800">เปรียบเทียบ ไฟฟ้าหลัก vs Solar Cell</h3>
+                        <p className="text-xs text-slate-400">หน่วยการใช้พลังงาน (kWh)</p>
+                      </div>
+                      <div className="flex bg-slate-100 p-1 rounded-2xl">
+                        <button 
+                          onClick={() => setChartViewMode('month')} 
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${chartViewMode === 'month' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-blue-500'}`}
+                        >
+                          รายเดือน
+                        </button>
+                        <button 
+                          onClick={() => setChartViewMode('year')} 
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${chartViewMode === 'year' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-blue-500'}`}
+                        >
+                          สรุปรายปี
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex-1 w-full min-h-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={chartDataFormatted} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                          <XAxis dataKey="display_month" stroke="#94a3b8" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
+                          <YAxis stroke="#94a3b8" axisLine={false} tickLine={false} tick={{fontSize: 12}} tickFormatter={(val) => val >= 1000 ? `${(val/1000).toFixed(0)}k` : val} />
+                          <Tooltip 
+                            cursor={{fill: '#f8fafc'}} 
+                            contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', padding: '12px'}}
+                            labelFormatter={(label, payload) => {
+                              const item = payload?.[0]?.payload;
+                              return <span className="font-bold text-slate-700">{item ? `รอบ: ${item.record_month}` : label}</span>;
+                            }}
+                          />
+                          <Legend iconType="circle" wrapperStyle={{paddingTop: '10px', fontSize: '12px'}}/>
+                          <Bar dataKey="elec_kwh" fill="#3b82f6" name="ไฟฟ้าหลัก (kWh)" radius={[6, 6, 0, 0]} maxBarSize={45} />
+                          <Bar dataKey="solar_kwh" fill="#10b981" name="Solar Cell (kWh)" radius={[6, 6, 0, 0]} maxBarSize={45} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col h-[420px]">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3 shrink-0">
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-800">สัดส่วนการใช้พลังงานไฟฟ้า 5 ส่วนย่อย</h3>
+                        <p className="text-xs text-slate-400">จำแนกตามพื้นที่และกระบวนการในโรงงาน</p>
+                      </div>
+                      <div className="flex bg-slate-100 p-1 rounded-2xl">
+                        <button 
+                          onClick={() => setDonutViewMode('month')} 
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${donutViewMode === 'month' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-blue-500'}`}
+                        >
+                          รายเดือน
+                        </button>
+                        <button 
+                          onClick={() => setDonutViewMode('year')} 
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${donutViewMode === 'year' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-blue-500'}`}
+                        >
+                          รวมรายปี
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex-1 w-full min-h-0 flex items-center justify-center relative">
+                      {donutData.length > 0 ? (
+                        <>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie 
+                                data={donutData} 
+                                dataKey="value" 
+                                nameKey="name" 
+                                cx="50%" 
+                                cy="50%" 
+                                innerRadius={70} 
+                                outerRadius={110} 
+                                paddingAngle={4}
+                                stroke="none"
+                              >
+                                {donutData.map((_, i) => <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />)}
+                              </Pie>
+                              <Tooltip 
+                                contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)'}}
+                                itemStyle={{fontWeight: 'bold'}}
+                                formatter={(value) => [`${value.toLocaleString()} kWh`, 'พลังงาน']}
+                              />
+                              <Legend iconType="circle" layout="vertical" verticalAlign="middle" align="right" wrapperStyle={{fontSize: '12px'}} />
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none -ml-[110px] md:-ml-[80px]">
+                            <div className="text-center">
+                              <p className="text-xs text-slate-400 font-medium">รวมทั้งหมด</p>
+                              <p className="text-xl font-bold text-slate-700">
+                                {donutData.reduce((sum, item) => sum + item.value, 0).toLocaleString()}
+                              </p>
+                              <p className="text-[10px] text-slate-400">kWh</p>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                         <div className="text-slate-400 text-sm flex flex-col items-center gap-2">
+                            <BarChart3 className="w-12 h-12 opacity-30" />
+                            <span>ไม่มีข้อมูลส่วนย่อยในโหมดนี้</span>
+                         </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      };
+
+      const AiAssistantView = () => (
+        <div className="bg-white rounded-3xl shadow-lg border border-slate-100 h-[calc(100vh-8rem)] flex flex-col overflow-hidden relative z-0 animate-in fade-in zoom-in-95 duration-300">
+          <div className="p-5 md:p-6 border-b bg-gradient-to-r from-blue-700 via-indigo-600 to-purple-600 text-white flex justify-between items-center shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-white/10 backdrop-blur-md rounded-2xl shadow-inner border border-white/20">
+                <Bot className="w-6 h-6 text-emerald-300" />
+              </div>
+              <div>
+                <h2 className="text-lg md:text-xl font-bold tracking-wide">Gemini Energy AI Consultant</h2>
+                <p className="text-xs md:text-sm text-blue-100 font-medium flex items-center gap-1 opacity-90">
+                  <CloudLightning className="w-3 h-3"/> ขับเคลื่อนด้วย Gemini 3.1 Flash
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 py-3 bg-slate-50 border-b flex items-center gap-2 overflow-x-auto shrink-0 shadow-sm z-10 hide-scrollbar">
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">คำถามแนะนำ:</span>
+            <button onClick={() => handleSendMessage("ช่วยวิเคราะห์แนวโน้มต้นทุนค่าไฟฟ้าของโรงงานในช่วงที่ผ่านมา และแนะนำจุดที่ควรประหยัดด่วน")} className="bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shadow-sm hover:shadow-md">
+              📊 วิเคราะห์แนวโน้มค่าไฟ
+            </button>
+            <button onClick={() => handleSendMessage("หากโรงงานต้องการติดตั้ง Solar Rooftop เพิ่มเติม ควรคำนวณจุดคุ้มทุน (Payback Period) อย่างไร และมีความคุ้มค่าหรือไม่")} className="bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shadow-sm hover:shadow-md">
+              ☀️ ความคุ้มค่า Solar Rooftop
+            </button>
+            <button onClick={() => handleSendMessage("ช่วยแนะนำมาตรการ Energy Conservation (EnCon) 3 ข้อที่จะช่วยลดการใช้ไม้ฟืนและน้ำมันในโรงงานทันที")} className="bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shadow-sm hover:shadow-md">
+              🔥 ลดการใช้เชื้อเพลิงฟอสซิล
+            </button>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-slate-50/50 relative">
+            <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(#3b82f6 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
+            
+            {chatMessages.map((msg, index) => (
+              <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} relative z-10 animate-in fade-in slide-in-from-bottom-2 duration-300`}>
+                <div className={`max-w-[85%] md:max-w-2xl p-4 md:p-5 rounded-3xl text-sm leading-relaxed shadow-sm ${
+                  msg.role === 'user' 
+                    ? 'bg-blue-600 text-white rounded-br-sm' 
+                    : 'bg-white text-slate-700 border border-slate-100 rounded-bl-sm shadow-md'
+                }`}>
+                  {msg.role === 'model' && (
+                    <div className="flex items-center gap-2 mb-3 font-bold text-xs text-blue-700 pb-2 border-b border-slate-100">
+                      <Bot className="w-4 h-4"/> Gemini AI Consultant
+                    </div>
+                  )}
+                  <div className="whitespace-pre-wrap prose prose-sm max-w-none prose-blue">{msg.text}</div>
+                </div>
+              </div>
+            ))}
+            {isAiLoading && (
+              <div className="flex items-center gap-3 text-slate-600 text-sm p-4 md:p-5 bg-white border border-slate-100 rounded-3xl rounded-bl-sm max-w-max shadow-md relative z-10 animate-in fade-in">
+                <div className="flex gap-1">
+                  <span className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                  <span className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                  <span className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                </div>
+                <span className="font-semibold tracking-wide">AI กำลังวิเคราะห์ข้อมูลเชิงลึก...</span>
+              </div>
+            )}
+            <div ref={chatEndRef} className="h-4" />
+          </div>
+
+          <div className="p-4 bg-white border-t border-slate-100 flex gap-3 items-end shrink-0 shadow-lg relative z-20">
+            <div className="flex-1 relative">
+              <textarea 
+                value={chatInput} 
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                placeholder="พิมพ์คำถาม ปรึกษาเรื่องการประหยัดพลังงาน หรือขอคำแนะนำเชิงวิศวกรรม..."
+                className="w-full border border-slate-200 rounded-2xl pl-4 pr-12 py-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none max-h-32 bg-slate-50 focus:bg-white transition-all shadow-inner"
+                rows={1}
+              />
+            </div>
+            <button 
+              onClick={() => handleSendMessage()} 
+              disabled={isAiLoading || !chatInput.trim()}
+              className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-5 py-3.5 rounded-2xl font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg h-[50px] shrink-0"
+            >
+              <Send className="w-5 h-5" /> <span className="hidden sm:inline">ส่งคำถาม</span>
+            </button>
+          </div>
+        </div>
+      );
+
+      const CalculatorView = () => {
+        const baseRate = calcTariffType === 'tou' ? 3.5 : 4.2;
+        const demandChargeRate = calcTariffType === 'tou' ? 132.93 : 0; 
+        
+        const estimatedElecCostWithoutSolar = (calcKwh * baseRate) + (calcPeakKw * demandChargeRate) + (calcKwh * 0.45); 
+        const solarSavingsKwh = calcKwh * 0.30; 
+        const estimatedSavingsBaht = solarSavingsKwh * baseRate;
+        const estimatedRemainingCost = estimatedElecCostWithoutSolar - estimatedSavingsBaht;
+
+        return (
+          <div className="max-w-5xl mx-auto bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-100 space-y-8 pb-24 md:pb-10 animate-in fade-in zoom-in-95 duration-500">
+            <div className="border-b border-slate-100 pb-5">
+              <h2 className="text-2xl font-extrabold text-slate-800 flex items-center gap-3">
+                <div className="p-2 bg-indigo-100 rounded-xl"><Calculator className="w-6 h-6 text-indigo-600" /></div>
+                เครื่องมือจำลองค่าไฟฟ้า & ประเมิน Solar Rooftop
+              </h2>
+              <p className="text-sm text-slate-500 mt-2 ml-11">ใช้จำลองโครงสร้างค่าไฟฟ้า กฟภ./กฟน. เบื้องต้นและประเมินผลประหยัดจากการติดตั้งโซล่าเซลล์</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+              <div className="md:col-span-4 space-y-6">
+                <div className="p-6 bg-slate-50 rounded-3xl border border-slate-200 shadow-inner">
+                  <h3 className="font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-slate-500"/> ป้อนข้อมูลการใช้ไฟฟ้า
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-xs font-bold text-slate-600 block mb-1.5">ประเภทอัตราค่าไฟฟ้า</label>
+                      <div className="flex bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                        <button 
+                          onClick={() => setCalcTariffType('tou')}
+                          className={`flex-1 py-2 text-xs font-bold transition-colors ${calcTariffType === 'tou' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                        >
+                          TOU Rate
+                        </button>
+                        <button 
+                          onClick={() => setCalcTariffType('normal')}
+                          className={`flex-1 py-2 text-xs font-bold transition-colors ${calcTariffType === 'normal' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                        >
+                          Normal Rate
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-slate-600 block mb-1.5">ปริมาณการใช้พลังงานไฟฟ้า (kWh/เดือน)</label>
+                      <input 
+                        type="number" 
+                        value={calcKwh}
+                        onChange={(e) => setCalcKwh(Number(e.target.value))}
+                        className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white font-semibold text-slate-700 shadow-sm"
+                      />
+                      <input type="range" min="10000" max="1000000" step="10000" value={calcKwh} onChange={(e) => setCalcKwh(Number(e.target.value))} className="w-full mt-3 accent-blue-600" />
+                    </div>
+
+                    {calcTariffType === 'tou' && (
+                      <div className="animate-in fade-in slide-in-from-top-2">
+                        <label className="text-xs font-bold text-slate-600 block mb-1.5">ความต้องการพลังไฟฟ้าสูงสุด (Peak kW)</label>
+                        <input 
+                          type="number" 
+                          value={calcPeakKw}
+                          onChange={(e) => setCalcPeakKw(Number(e.target.value))}
+                          className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white font-semibold text-slate-700 shadow-sm"
+                        />
+                        <input type="range" min="100" max="5000" step="100" value={calcPeakKw} onChange={(e) => setCalcPeakKw(Number(e.target.value))} className="w-full mt-3 accent-blue-600" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="bg-blue-50 p-5 rounded-3xl border border-blue-100 flex gap-4 items-start">
+                  <Bot className="w-6 h-6 text-blue-600 shrink-0 mt-1"/>
+                  <div>
+                    <p className="text-xs font-bold text-blue-800 mb-1">AI Suggestion</p>
+                    <p className="text-xs text-blue-600 leading-relaxed">
+                      สำหรับโรงงานที่มีการใช้ไฟในช่วงกลางวัน (On-Peak) สูง การติดตั้ง Solar Rooftop จะช่วยตัดยอด Peak Demand และลดหน่วยค่าไฟ On-Peak ที่มีราคาสูงได้อย่างมีนัยสำคัญ
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 h-full">
+                <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-center items-center text-center space-y-4">
+                   <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-2">
+                     <Zap className="w-8 h-8 text-slate-400" />
+                   </div>
+                   <div>
+                     <h4 className="text-sm font-bold text-slate-500 mb-1">ค่าไฟประมาณการ (ก่อนติด Solar)</h4>
+                     <p className="text-3xl font-extrabold text-slate-800">฿{estimatedElecCostWithoutSolar.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
+                     <p className="text-xs text-slate-400 mt-2">ประเมินจากฐานค่าไฟ {calcTariffType.toUpperCase()} + ค่า Ft</p>
+                   </div>
+                </div>
+
+                <div className="bg-emerald-50 p-6 rounded-3xl border border-emerald-200 shadow-sm flex flex-col justify-center items-center text-center space-y-4 relative overflow-hidden group">
+                   <div className="absolute top-0 right-0 -mr-4 -mt-4 w-24 h-24 bg-emerald-200 rounded-full opacity-50 group-hover:scale-150 transition-transform duration-700"></div>
+                   <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mb-2 shadow-sm relative z-10">
+                     <Sun className="w-8 h-8 text-emerald-500" />
+                   </div>
+                   <div className="relative z-10">
+                     <h4 className="text-sm font-bold text-emerald-700 mb-1">ศักยภาพการประหยัดจาก Solar</h4>
+                     <p className="text-3xl font-extrabold text-emerald-600">- ฿{estimatedSavingsBaht.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
+                     <p className="text-xs text-emerald-600 mt-2 bg-white/60 px-3 py-1 rounded-full inline-block font-medium border border-emerald-100">
+                        ลดการใช้ไฟได้ ~{solarSavingsKwh.toLocaleString(undefined, {maximumFractionDigits: 0})} kWh/เดือน
+                     </p>
+                   </div>
+                </div>
+
+                <div className="md:col-span-2 bg-gradient-to-br from-slate-800 to-slate-900 p-8 rounded-3xl shadow-lg flex justify-between items-center text-white relative overflow-hidden">
+                   <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+                   <div className="relative z-10">
+                     <h4 className="text-sm font-semibold text-slate-300 mb-1">ค่าไฟสุทธิหลังติดตั้ง Solar (ประมาณการ)</h4>
+                     <p className="text-4xl md:text-5xl font-black text-white drop-shadow-md">
+                       ฿{Math.max(0, estimatedRemainingCost).toLocaleString(undefined, {maximumFractionDigits: 0})}
+                       <span className="text-base font-normal text-slate-400 ml-2">/ เดือน</span>
+                     </p>
+                   </div>
+                   <div className="hidden sm:block relative z-10">
+                     <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 text-center">
+                       <p className="text-xs text-emerald-300 font-bold mb-1">ผลตอบแทนการลงทุน</p>
+                       <p className="text-xl font-black text-white">~ 3.5 - 4.5 ปี</p>
+                       <p className="text-[10px] text-slate-300 mt-1">จุดคุ้มทุนโดยเฉลี่ย (Payback)</p>
+                     </div>
+                   </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const DataEntryView = () => (
+        <div className="max-w-4xl mx-auto space-y-6 pb-24 md:pb-6 animate-in fade-in slide-in-from-right-8 duration-500">
+          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-100">
+            <div className="mb-8 border-b border-slate-100 pb-5">
+              <h2 className="text-2xl font-extrabold text-slate-800 flex items-center gap-3">
+                <div className="p-2 bg-blue-100 rounded-xl"><Plus className="w-6 h-6 text-blue-600" /></div>
+                บันทึกข้อมูลพลังงานรายเดือน
+              </h2>
+              <p className="text-sm text-slate-500 mt-2 ml-11">กรอกข้อมูลการใช้พลังงาน เชื้อเพลิง และน้ำประปา เพื่อนำไปวิเคราะห์ในแดชบอร์ด</p>
+            </div>
+
+            <form onSubmit={handleAddRecord} className="space-y-8">
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner inline-block">
+                <label className="text-sm font-bold text-slate-700 block mb-2 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-slate-500"/> รอบบิลเดือน
+                </label>
+                <input 
+                  type="month" 
+                  name="record_month" 
+                  value={formData.record_month} 
+                  onChange={handleInputChange}
+                  className="border border-slate-300 rounded-xl px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white font-semibold text-slate-700 shadow-sm w-48"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="space-y-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                  <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2 border-b border-slate-50 pb-3">
+                    <Zap className="w-5 h-5 text-amber-500" /> ข้อมูลการใช้ไฟฟ้าหลัก
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Peak Demand (kW)</label>
+                      <input type="number" step="0.01" name="elec_peak_kw" value={formData.elec_peak_kw} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Power Factor (PF)</label>
+                      <input type="number" step="0.01" name="elec_pf" value={formData.elec_pf} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">พลังงานไฟฟ้า (kWh)</label>
+                      <input type="number" name="elec_kwh" value={formData.elec_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">ค่าไฟฟ้าสุทธิ (บาท)</label>
+                      <input type="number" name="elec_cost" value={formData.elec_cost} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                  <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2 border-b border-slate-50 pb-3">
+                    <Sun className="w-5 h-5 text-emerald-500" /> ข้อมูล Solar Rooftop
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">ผลิตพลังงาน (kWh)</label>
+                      <input type="number" name="solar_kwh" value={formData.solar_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">ค่าบำรุงรักษา (บาท)</label>
+                      <input type="number" name="solar_cost" value={formData.solar_cost} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm md:col-span-2">
+                  <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2 border-b border-slate-50 pb-3">
+                    <BarChart3 className="w-5 h-5 text-indigo-500" /> ข้อมูลหน่วยย่อย (Sub-metering kWh)
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">อบกาก</label>
+                      <input type="number" name="sub_waste_kwh" value={formData.sub_waste_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">โกดัง S1-S4</label>
+                      <input type="number" name="sub_s1_s4_kwh" value={formData.sub_s1_s4_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">โกดัง S5-S7</label>
+                      <input type="number" name="sub_s5_s7_kwh" value={formData.sub_s5_s7_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">โกดัง S8-S10</label>
+                      <input type="number" name="sub_s8_s10_kwh" value={formData.sub_s8_s10_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">โรงเครน</label>
+                      <input type="number" name="sub_crane_kwh" value={formData.sub_crane_kwh} onChange={handleInputChange} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm md:col-span-2">
+                   <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2 border-b border-slate-50 pb-3">
+                    <Flame className="w-5 h-5 text-orange-500" /> ข้อมูลเชื้อเพลิงและน้ำประปา
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                    <div className="p-4 bg-orange-50/50 rounded-xl border border-orange-100 space-y-3">
+                      <div className="font-bold text-orange-700 text-sm flex items-center gap-2"><Flame className="w-4 h-4"/> ไม้ฟืน</div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600 block mb-1">ปริมาณ (กก.)</label>
+                        <input type="number" name="fuel_kg" value={formData.fuel_kg} onChange={handleInputChange} className="w-full border border-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 shadow-sm" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600 block mb-1">มูลค่า (บาท)</label>
+                        <input type="number" name="fuel_cost" value={formData.fuel_cost} onChange={handleInputChange} className="w-full border border-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 shadow-sm" />
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-slate-100/50 rounded-xl border border-slate-200 space-y-3">
+                      <div className="font-bold text-slate-700 text-sm flex items-center gap-2"><Fuel className="w-4 h-4"/> น้ำมันเชื้อเพลิง</div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600 block mb-1">ปริมาณ (ลิตร)</label>
+                        <input type="number" name="oil_litre" value={formData.oil_litre} onChange={handleInputChange} className="w-full border border-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 shadow-sm" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600 block mb-1">มูลค่า (บาท)</label>
+                        <input type="number" name="oil_cost" value={formData.oil_cost} onChange={handleInputChange} className="w-full border border-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 shadow-sm" />
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100 space-y-3">
+                      <div className="font-bold text-blue-700 text-sm flex items-center gap-2"><Droplets className="w-4 h-4"/> น้ำประปา</div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600 block mb-1">ปริมาณ (คิว)</label>
+                        <input type="number" name="water_m3" value={formData.water_m3} onChange={handleInputChange} className="w-full border border-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 shadow-sm" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-600 block mb-1">มูลค่า (บาท)</label>
+                        <input type="number" name="water_cost" value={formData.water_cost} onChange={handleInputChange} className="w-full border border-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 shadow-sm" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 flex justify-end">
+                <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3.5 rounded-2xl font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5">
+                  <Save className="w-5 h-5" /> บันทึกข้อมูล
+                </button>
+              </div>
+            </form>
+          </div>
+          
+          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-100">
+            <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
+              <List className="w-6 h-6 text-slate-500" /> ประวัติการบันทึกข้อมูล
+            </h3>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600 text-xs uppercase font-bold">
+                  <tr>
+                    <th className="px-4 py-4 whitespace-nowrap">รอบเดือน</th>
+                    <th className="px-4 py-4 text-right">ไฟฟ้าหลัก (kWh)</th>
+                    <th className="px-4 py-4 text-right">ค่าไฟฟ้า (บาท)</th>
+                    <th className="px-4 py-4 text-right">Solar (kWh)</th>
+                    <th className="px-4 py-4 text-right">ไม้ฟืน (กก.)</th>
+                    <th className="px-4 py-4 text-center">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {records.slice().reverse().map((record, index) => (
+                    <tr key={record.id || index} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="px-4 py-3 font-semibold text-slate-800">{formatThaiMonth(record.record_month)}</td>
+                      <td className="px-4 py-3 text-right text-slate-600">{Number(record.elec_kwh).toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right font-medium text-amber-600">฿{Number(record.elec_cost).toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right text-emerald-600 font-medium">{Number(record.solar_kwh).toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right text-orange-600">{Number(record.fuel_kg).toLocaleString()}</td>
+                      <td className="px-4 py-3 text-center">
+                        <button 
+                          onClick={() => { if(window.confirm('ต้องการลบข้อมูลนี้ใช่หรือไม่?')) deleteRecord(record.id); }}
+                          className="text-slate-300 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
+                          title="ลบข้อมูล"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {records.length === 0 && !isLoadingRecords && (
+                    <tr>
+                      <td colSpan="6" className="px-4 py-8 text-center text-slate-400">ยังไม่มีข้อมูลในระบบ</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="min-h-screen bg-slate-50 font-sans selection:bg-blue-200">
+          {toastMessage && (
+            <div className="fixed top-6 right-6 z-50 animate-in slide-in-from-top-4 fade-in duration-300">
+              <div className="bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-slate-700">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <span className="text-sm font-medium">{toastMessage}</span>
+              </div>
+            </div>
+          )}
+
+          <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+            <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+              <div className="flex items-center gap-2 md:gap-3">
+                <div className="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-inner">
+                  <Zap className="w-5 h-5 md:w-6 md:h-6 text-white" />
+                </div>
+                <div>
+                  <h1 className="text-lg md:text-xl font-extrabold text-slate-800 tracking-tight leading-none">SmartEnergy</h1>
+                  <p className="text-[10px] md:text-xs text-slate-500 font-semibold uppercase tracking-wider">Factory Dashboard</p>
+                </div>
+              </div>
+              <div className="hidden md:flex items-center gap-1.5 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-100">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span className="text-xs font-bold text-emerald-700">{db ? 'ระบบซิงค์คลาวด์ทำงานปกติ' : 'โหมดการทำงานจำลอง (Local)'}</span>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-7xl mx-auto px-4 py-6 md:py-8 min-h-[calc(100vh-8rem)]">
+            {activeTab === 'dashboard' && <DashboardView />}
+            {activeTab === 'ai' && <AiAssistantView />}
+            {activeTab === 'calculator' && <CalculatorView />}
+            {activeTab === 'add' && <DataEntryView />}
+          </main>
+
+          <nav className="fixed bottom-0 w-full md:w-auto md:left-6 md:top-1/2 md:-translate-y-1/2 md:bottom-auto bg-white border-t md:border border-slate-200 p-2 md:p-3 md:rounded-3xl shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] md:shadow-xl z-50">
+            <div className="flex md:flex-col justify-around md:gap-3 max-w-md mx-auto md:max-w-none">
+              <button 
+                onClick={() => setActiveTab('dashboard')} 
+                className={`flex flex-col items-center p-3 rounded-2xl min-w-[70px] transition-all duration-300 ${activeTab === 'dashboard' ? 'text-blue-600 bg-blue-50 font-bold scale-105' : 'text-slate-400 hover:bg-slate-50 font-medium hover:text-slate-600'}`}
+              >
+                <BarChart3 className="w-6 h-6 mb-1 md:mb-1.5" />
+                <span className="text-[10px] md:text-xs">แดชบอร์ด</span>
+              </button>
+              
+              <button 
+                onClick={() => setActiveTab('add')} 
+                className={`flex flex-col items-center p-3 rounded-2xl min-w-[70px] transition-all duration-300 ${activeTab === 'add' ? 'text-blue-600 bg-blue-50 font-bold scale-105' : 'text-slate-400 hover:bg-slate-50 font-medium hover:text-slate-600'}`}
+              >
+                <div className={`p-1 rounded-xl mb-1 ${activeTab==='add' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-500'}`}>
+                   <Plus className="w-5 h-5 md:w-6 md:h-6" />
+                </div>
+                <span className="text-[10px] md:text-xs">บันทึกข้อมูล</span>
+              </button>
+              
+              <button 
+                onClick={() => setActiveTab('calculator')} 
+                className={`flex flex-col items-center p-3 rounded-2xl min-w-[70px] transition-all duration-300 ${activeTab === 'calculator' ? 'text-blue-600 bg-blue-50 font-bold scale-105' : 'text-slate-400 hover:bg-slate-50 font-medium hover:text-slate-600'}`}
+              >
+                <Calculator className="w-6 h-6 mb-1 md:mb-1.5" />
+                <span className="text-[10px] md:text-xs">ประเมิน Solar</span>
+              </button>
+
+              <button 
+                onClick={() => setActiveTab('ai')} 
+                className={`flex flex-col items-center p-3 rounded-2xl min-w-[70px] transition-all duration-300 relative group ${activeTab === 'ai' ? 'text-indigo-600 bg-indigo-50 font-bold scale-105' : 'text-slate-400 hover:bg-indigo-50 font-medium hover:text-indigo-500'}`}
+              >
+                <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white animate-pulse"></div>
+                <Bot className="w-6 h-6 mb-1 md:mb-1.5" />
+                <span className="text-[10px] md:text-xs">AI ปรึกษา</span>
+              </button>
+            </div>
+          </nav>
+        </div>
+      );
+    }
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
