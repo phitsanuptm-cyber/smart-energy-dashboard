@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Factory Energy & Cost Hub</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* Input number hidden arrows */
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased pb-24 md:pb-0">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-5 right-5 z-50 bg-slate-900 text-white text-xs md:text-sm px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2 transition-all duration-300 transform translate-y-[-150%] opacity-0">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">แจ้งเตือน</span>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 border-b border-slate-800 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-blue-600 rounded-xl shadow-lg shadow-blue-500/30">
+                    <i data-lucide="zap" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-black tracking-tight text-base sm:text-lg text-white">SMART ENERGY HUB</h1>
+                    <p class="text-[10px] text-slate-400 -mt-1 font-medium">ระบบบริหารจัดการพลังงานโรงงานอุตสาหกรรม</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button onclick="handleShareLink()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">แชร์แดชบอร์ด</span>
+                </button>
+                <div class="flex items-center gap-2 bg-slate-800/80 px-3 py-1 rounded-xl border border-slate-700/80">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-xs text-slate-300 font-medium">System Active</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Desktop Nav -->
+    <nav class="bg-white border-b border-slate-100 shadow-sm hidden md:block sticky top-16 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-1" id="desktop-nav">
+            <button onclick="switchTab('dashboard')" class="nav-btn px-5 py-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all border-blue-600 text-blue-600" data-target="dashboard">
+                <i data-lucide="trending-up" class="w-4 h-4"></i> แดชบอร์ดภาพรวม
+            </button>
+            <button onclick="switchTab('form')" class="nav-btn px-5 py-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all border-transparent text-slate-500 hover:text-slate-800" data-target="form">
+                <i data-lucide="plus" class="w-4 h-4"></i> บันทึกข้อมูล
+            </button>
+            <button onclick="switchTab('list')" class="nav-btn px-5 py-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all border-transparent text-slate-500 hover:text-slate-800" data-target="list">
+                <i data-lucide="list" class="w-4 h-4"></i> ตารางประวัติข้อมูล
+            </button>
+            <button onclick="switchTab('calculator')" class="nav-btn px-5 py-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all border-transparent text-slate-500 hover:text-slate-800" data-target="calculator">
+                <i data-lucide="calculator" class="w-4 h-4"></i> คำนวณอัตราค่าไฟ & ROI
+            </button>
+            <button onclick="switchTab('ai')" class="nav-btn px-5 py-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all border-transparent text-slate-500 hover:text-slate-800" data-target="ai">
+                <i data-lucide="bot" class="w-4 h-4"></i> AI Consultant
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- View: Dashboard -->
+        <div id="view-dashboard" class="tab-content active space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100 gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="trending-up" class="w-6 h-6 text-blue-600"></i> แดชบอร์ดพลังงานและทรัพยากรอัจฉริยะ
+                    </h2>
+                    <p class="text-sm text-slate-500 mt-0.5">ภาพรวมแบบเรียลไทม์ พร้อมระบบแจ้งเตือนประสิทธิภาพพลังงาน</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-2xl border border-slate-100">
+                        <label class="text-xs font-semibold text-slate-600 px-2">กรองรอบเดือน:</label>
+                        <input type="month" id="filter-month" onchange="updateDashboardView()" class="border border-slate-200 bg-white rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+                        <button id="clear-filter-btn" onclick="clearFilter()" class="hidden text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl transition-colors">ทั้งหมด</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KVAR Warning Alert -->
+            <div id="kvar-alert" class="hidden bg-amber-50 border border-amber-200 p-4 rounded-2xl flex items-center justify-between gap-3 text-amber-800">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="alert-triangle" class="w-6 h-6 text-amber-600 flex-shrink-0"></i>
+                    <div>
+                        <p class="font-bold text-sm" id="kvar-alert-title"></p>
+                        <p class="text-xs text-amber-700" id="kvar-alert-desc"></p>
+                    </div>
+                </div>
+                <button onclick="switchTab('calculator')" class="px-3.5 py-1.5 bg-amber-600 text-white rounded-xl text-xs font-semibold hover:bg-amber-700 whitespace-nowrap">คำนวณค่าปรับ</button>
+            </div>
+
+            <!-- Dashboard KPIs -->
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1">
+                    <div class="flex justify-between items-center"><span class="p-2.5 bg-amber-50 text-amber-600 rounded-2xl"><i data-lucide="zap" class="w-5 h-5"></i></span><span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-lg">ไฟฟ้าหลัก</span></div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">พลังงาน (kWh)</p>
+                        <h4 class="text-lg font-bold text-slate-800" id="dash-elec-kwh">0</h4>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1">
+                    <div class="flex justify-between items-center"><span class="p-2.5 bg-emerald-50 text-emerald-600 rounded-2xl"><i data-lucide="sun" class="w-5 h-5"></i></span><span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">Solar Cell</span></div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">ผลิตได้ (kWh)</p>
+                        <h4 class="text-lg font-bold text-slate-800" id="dash-solar-kwh">0</h4>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1">
+                    <div class="flex justify-between items-center"><span class="p-2.5 bg-orange-50 text-orange-600 rounded-2xl"><i data-lucide="flame" class="w-5 h-5"></i></span><span class="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-lg">ไม้ฟืน</span></div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">ปริมาณ (กก.)</p>
+                        <h4 class="text-lg font-bold text-slate-800" id="dash-fuel-kg">0</h4>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1">
+                    <div class="flex justify-between items-center"><span class="p-2.5 bg-indigo-50 text-indigo-600 rounded-2xl"><i data-lucide="fuel" class="w-5 h-5"></i></span><span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">น้ำมัน</span></div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">ปริมาณ (ลิตร)</p>
+                        <h4 class="text-lg font-bold text-slate-800" id="dash-oil-litre">0</h4>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-2 transition-transform hover:-translate-y-1 col-span-2 md:col-span-1">
+                    <div class="flex justify-between items-center"><span class="p-2.5 bg-blue-50 text-blue-600 rounded-2xl"><i data-lucide="droplets" class="w-5 h-5"></i></span><span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">น้ำประปา</span></div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">ปริมาณ (คิว)</p>
+                        <h4 class="text-lg font-bold text-slate-800" id="dash-water-m3">0</h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Cost Summary -->
+            <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white p-6 md:p-8 rounded-3xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                <div class="space-y-2">
+                    <span class="bg-blue-500/30 text-blue-300 px-3 py-1 rounded-full text-xs font-semibold border border-blue-400/30" id="dash-month-badge">สรุปต้นทุนรวม</span>
+                    <h3 class="text-2xl md:text-3xl font-extrabold tracking-tight" id="dash-total-cost">฿0</h3>
+                    <p class="text-xs md:text-sm text-slate-300">รวมค่าไฟฟ้าหลัก, เชื้อเพลิงไม้ฟืน, น้ำมันเชื้อเพลิง และค่าน้ำประปา</p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <div class="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10">
+                        <p class="text-xs text-slate-300">ค่าไฟฟ้าหลัก</p>
+                        <p class="text-base font-bold text-amber-300" id="dash-elec-cost">฿0</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10">
+                        <p class="text-xs text-slate-300">ค่าไม้ฟืน+น้ำมัน</p>
+                        <p class="text-base font-bold text-orange-300" id="dash-fuel-oil-cost">฿0</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10">
+                        <p class="text-xs text-slate-300">ค่าน้ำประปา</p>
+                        <p class="text-base font-bold text-blue-300" id="dash-water-cost">฿0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Bar Chart -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">เปรียบเทียบ ไฟฟ้าหลัก vs Solar Cell</h3>
+                            <p class="text-xs text-slate-400">หน่วยการใช้พลังงาน (kWh)</p>
+                        </div>
+                        <div class="flex bg-slate-100 p-1 rounded-2xl" id="bar-chart-tabs">
+                            <button onclick="setChartViewMode('month')" id="btn-chart-month" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-white text-blue-600 shadow-sm">รายเดือน</button>
+                            <button onclick="setChartViewMode('year')" id="btn-chart-year" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600">สรุปรายปี</button>
+                        </div>
+                    </div>
+                    <div class="h-80 w-full relative">
+                        <canvas id="barChartCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Donut Chart -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">สัดส่วนการใช้พลังงานไฟฟ้า 5 ส่วนย่อย</h3>
+                            <p class="text-xs text-slate-400">จำแนกตามพื้นที่และกระบวนการผลิต</p>
+                        </div>
+                        <div class="flex bg-slate-100 p-1 rounded-2xl" id="donut-chart-tabs">
+                            <button onclick="setDonutViewMode('month')" id="btn-donut-month" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-white text-blue-600 shadow-sm">รายเดือน</button>
+                            <button onclick="setDonutViewMode('year')" id="btn-donut-year" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600">รวมรายปี</button>
+                        </div>
+                    </div>
+                    <div class="h-80 w-full relative flex items-center justify-center">
+                        <canvas id="donutChartCanvas"></canvas>
+                        <p id="donut-empty-msg" class="hidden absolute text-slate-400 text-sm">ไม่มีข้อมูลการใช้พลังงานส่วนย่อย</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Form -->
+        <div id="view-form" class="tab-content max-w-4xl mx-auto space-y-6">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2 mb-2">
+                    <i data-lucide="plus" class="w-6 h-6 text-blue-600"></i> บันทึกข้อมูลประจำเดือน
+                </h2>
+                <p class="text-sm text-slate-500 mb-6">กรอกข้อมูลการใช้พลังงานและทรัพยากรเพื่อวิเคราะห์และบันทึกสถิติ</p>
+
+                <form id="record-form" class="space-y-8" onsubmit="handleAddRecord(event)">
+                    <!-- 1. General -->
+                    <div class="space-y-4">
+                        <h3 class="font-semibold text-slate-800 border-b pb-2 flex items-center gap-2"><i data-lucide="list" class="w-4 h-4 text-slate-400"></i> ข้อมูลทั่วไป</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">รอบเดือน (YYYY-MM) *</label>
+                                <input type="month" id="f_record_month" required class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Electricity & Solar -->
+                    <div class="space-y-4">
+                        <h3 class="font-semibold text-slate-800 border-b pb-2 flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-amber-500"></i> ไฟฟ้าหลัก และ Solar Cell</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">ไฟฟ้าหลัก (kWh)</label><input type="number" step="any" id="f_elec_kwh" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">ค่าไฟฟ้าหลัก (บาท)</label><input type="number" step="any" id="f_elec_cost" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">Peak Demand (kW)</label><input type="number" step="any" id="f_elec_peak_kw" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">กิโลวาร์ (kVAR)</label><input type="number" step="any" id="f_elec_kvar" placeholder="600" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">Solar Cell (kWh)</label><input type="number" step="any" id="f_solar_kwh" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Fuels -->
+                    <div class="space-y-4">
+                        <h3 class="font-semibold text-slate-800 border-b pb-2 flex items-center gap-2"><i data-lucide="flame" class="w-4 h-4 text-orange-500"></i> เชื้อเพลิงและทรัพยากรอื่นๆ</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">ไม้ฟืน (กก.)</label><input type="number" step="any" id="f_fuel_kg" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">ค่าไม้ฟืน (บาท)</label><input type="number" step="any" id="f_fuel_cost" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">น้ำมัน (ลิตร)</label><input type="number" step="any" id="f_oil_litre" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">ค่าน้ำมัน (บาท)</label><input type="number" step="any" id="f_oil_cost" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">น้ำประปา (คิว/m³)</label><input type="number" step="any" id="f_water_m3" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                            <div><label class="block text-sm font-medium text-slate-700 mb-1">ค่าน้ำประปา (บาท)</label><input type="number" step="any" id="f_water_cost" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500"/></div>
+                        </div>
+                    </div>
+
+                    <!-- 4. Sub-meters -->
+                    <div class="space-y-4">
+                        <h3 class="font-semibold text-slate-800 border-b pb-2 flex items-center gap-2"><i data-lucide="pie-chart" class="w-4 h-4 text-blue-500"></i> พลังงานไฟฟ้าย่อย 5 ส่วน (Sub-meters)</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                <p class="font-bold text-sm text-slate-700 mb-2">1. แผนกอบกาก</p>
+                                <div class="space-y-2">
+                                    <input type="number" step="any" id="f_sub_waste_kwh" placeholder="หน่วย (kWh)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                    <input type="number" step="any" id="f_sub_waste_cost" placeholder="ค่าไฟ (บาท)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                <p class="font-bold text-sm text-slate-700 mb-2">2. โกดัง S1-S4</p>
+                                <div class="space-y-2">
+                                    <input type="number" step="any" id="f_sub_s1_s4_kwh" placeholder="หน่วย (kWh)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                    <input type="number" step="any" id="f_sub_s1_s4_cost" placeholder="ค่าไฟ (บาท)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                <p class="font-bold text-sm text-slate-700 mb-2">3. โกดัง S5-S7</p>
+                                <div class="space-y-2">
+                                    <input type="number" step="any" id="f_sub_s5_s7_kwh" placeholder="หน่วย (kWh)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                    <input type="number" step="any" id="f_sub_s5_s7_cost" placeholder="ค่าไฟ (บาท)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                <p class="font-bold text-sm text-slate-700 mb-2">4. โกดัง S8-S10</p>
+                                <div class="space-y-2">
+                                    <input type="number" step="any" id="f_sub_s8_s10_kwh" placeholder="หน่วย (kWh)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                    <input type="number" step="any" id="f_sub_s8_s10_cost" placeholder="ค่าไฟ (บาท)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                <p class="font-bold text-sm text-slate-700 mb-2">5. โรงเครน</p>
+                                <div class="space-y-2">
+                                    <input type="number" step="any" id="f_sub_crane_kwh" placeholder="หน่วย (kWh)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                    <input type="number" step="any" id="f_sub_crane_cost" placeholder="ค่าไฟ (บาท)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"/>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-4 border-t">
+                        <button type="button" onclick="resetForm()" class="px-6 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">ล้างข้อมูล</button>
+                        <button type="submit" class="px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-500/30 hover:bg-blue-700 transition-all">บันทึกข้อมูล</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- View: List -->
+        <div id="view-list" class="tab-content space-y-6">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="list" class="w-6 h-6 text-blue-600"></i> ตารางประวัติการใช้พลังงาน
+                    </h2>
+                    <p class="text-sm text-slate-500">ข้อมูลทั้งหมดบันทึกอย่างปลอดภัยในเบราว์เซอร์ พร้อมส่งออกรายงาน CSV</p>
+                </div>
+                <button onclick="exportCSV()" class="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition-colors">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> ส่งออก CSV
+                </button>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-slate-600">
+                        <thead class="bg-slate-50 text-slate-700 uppercase font-bold border-b border-slate-100">
+                            <tr>
+                                <th class="p-4">รอบเดือน</th>
+                                <th class="p-4">Peak (kW)</th>
+                                <th class="p-4">kVAR (กิโลวาร์)</th>
+                                <th class="p-4">ไฟฟ้าหลัก (kWh)</th>
+                                <th class="p-4">ค่าไฟหลัก (บาท)</th>
+                                <th class="p-4">Solar (kWh)</th>
+                                <th class="p-4">ไม้ฟืน (กก.)</th>
+                                <th class="p-4">น้ำมัน (ลิตร)</th>
+                                <th class="p-4">น้ำ (m³)</th>
+                                <th class="p-4 text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="divide-y divide-slate-100">
+                            <!-- Rows injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Calculator -->
+        <div id="view-calculator" class="tab-content max-w-5xl mx-auto space-y-6">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2 mb-1">
+                    <i data-lucide="calculator" class="w-6 h-6 text-blue-600"></i> เครื่องมือคำนวณอัตราค่าไฟ และ ROI Solar Cell
+                </h2>
+                <p class="text-sm text-slate-500">ประเมินค่าไฟฟ้าตามโครงสร้าง TOU พร้อมคำนวณค่าปรับกิโลวาร์ (kVAR) และจุดคุ้มทุน Solar Rooftop</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Tariff Calc -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2 border-b pb-3">
+                        <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i> คำนวณค่าไฟฟ้าโครงสร้าง TOU
+                    </h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ประเภทอัตราค่าไฟฟ้า</label>
+                            <select id="calcTariffType" onchange="runCalculators()" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-slate-50 focus:ring-2 focus:ring-blue-500">
+                                <option value="tou">อัตรา TOU (Type 4.2 กิจการขนาดกลาง/ใหญ่)</option>
+                                <option value="normal">อัตราปกติ (Flat Rate)</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">หน่วยไฟฟ้ารวม (kWh)</label><input type="number" id="calcKwh" value="150000" oninput="runCalculators()" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"/></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Peak Demand (kW)</label><input type="number" id="calcPeakKw" value="500" oninput="runCalculators()" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"/></div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">กิโลวาร์สูงสุด (kVAR)</label>
+                            <input type="number" id="calcKvarVal" value="400" oninput="runCalculators()" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm" placeholder="e.g. 350"/>
+                            <p class="text-[11px] text-slate-400 mt-1" id="calcKvarDesc">เกณฑ์ไม่เกิน 61.97% ของ Peak Demand</p>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-600"><span>ค่าพลังงานไฟฟ้าประมาณการ:</span><span class="font-bold text-slate-800" id="res-baseCost">฿0</span></div>
+                        <div class="flex justify-between text-slate-600"><span>ภาษีมูลค่าเพิ่ม (VAT 7%):</span><span class="font-bold text-slate-800" id="res-vat">฿0</span></div>
+                        <div id="res-kvar-container"></div>
+                        <div class="flex justify-between text-slate-900 font-extrabold text-base border-t pt-2">
+                            <span>ค่าไฟฟ้ารวมโดยประมาณ:</span><span class="text-blue-600" id="res-total">฿0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Solar Calc -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2 border-b pb-3">
+                        <i data-lucide="sun" class="w-5 h-5 text-emerald-500"></i> ประเมินการลงทุน Solar Rooftop
+                    </h3>
+                    <div class="space-y-3">
+                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">ขนาดกำลังติดตั้ง (kWp)</label><input type="number" id="solarSizeKwp" value="100" oninput="runCalculators()" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"/></div>
+                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">งบประมาณติดตั้งต่อ kWp (บาท/kWp)</label><input type="number" id="solarCostPerKwp" value="25000" oninput="runCalculators()" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"/></div>
+                    </div>
+                    <div class="p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-600"><span>เงินลงทุนรวมโดยประมาณ:</span><span class="font-bold text-slate-800" id="roi-inv">฿0</span></div>
+                        <div class="flex justify-between text-slate-600"><span>พลังงานที่ผลิตได้ต่อปี (kWh):</span><span class="font-bold text-emerald-600" id="roi-kwh">~0 kWh</span></div>
+                        <div class="flex justify-between text-slate-600"><span>มูลค่าประหยัดค่าไฟฟ้าต่อปี:</span><span class="font-bold text-emerald-600" id="roi-savings">~฿0</span></div>
+                        <div class="flex justify-between text-emerald-900 font-extrabold text-base border-t border-emerald-200/60 pt-2">
+                            <span>ระยะเวลาคืนทุน (Payback Period):</span><span class="text-emerald-700 bg-emerald-100 px-3 py-0.5 rounded-lg" id="roi-years">0 ปี</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: AI Consultant -->
+        <div id="view-ai" class="tab-content max-w-4xl mx-auto space-y-4">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center gap-3">
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-2xl"><i data-lucide="bot" class="w-6 h-6"></i></div>
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">AI Energy & Cost Consultant</h2>
+                    <p class="text-xs text-slate-500">ที่ปรึกษาอัจฉริยะ วิเคราะห์ข้อมูลประวัติการใช้พลังงานในโรงงานของคุณโดยเฉพาะ</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 flex flex-col h-[520px]">
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-4 hide-scrollbar">
+                    <!-- Messages will be injected here -->
+                </div>
+
+                <div class="p-3 bg-slate-50/80 border-t border-slate-100 flex flex-wrap gap-2">
+                    <button onclick="handleSendMessage('วิเคราะห์สถิติการใช้พลังงานภาพรวมล่าสุดและข้อควรระวัง')" class="text-xs bg-white hover:bg-blue-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl transition-colors">📊 วิเคราะห์สถิติล่าสุด</button>
+                    <button onclick="handleSendMessage('ขอแนวทางการลด Peak Demand ในโรงงานเพื่อประหยัดค่าไฟ Demand Charge')" class="text-xs bg-white hover:bg-blue-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl transition-colors">⚡ วิธีลด Peak Demand</button>
+                    <button onclick="handleSendMessage('ขอคำแนะนำเกี่ยวกับค่ากิโลวาร์ (kVAR) และวิธีป้องกันค่าปรับจากการไฟฟ้า')" class="text-xs bg-white hover:bg-blue-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl transition-colors">💡 จัดการค่า kVAR ส่วนเกิน</button>
+                    <button onclick="handleSendMessage('ประเมินความคุ้มค่าการติดตั้ง Solar Rooftop เพิ่มเติม')" class="text-xs bg-white hover:bg-blue-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl transition-colors">☀️ คุ้มค่า Solar Rooftop</button>
+                </div>
+
+                <div class="p-4 border-t border-slate-100 flex gap-2">
+                    <input type="text" id="chat-input" placeholder="พิมพ์คำถามเกี่ยวกับพลังงาน ต้นทุน หรือมาตรการประหยัดพลังงาน..." class="flex-1 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" onkeydown="if(event.key==='Enter') handleSendMessage()"/>
+                    <button id="chat-send-btn" onclick="handleSendMessage()" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold flex items-center justify-center hover:bg-blue-700 disabled:opacity-50 transition-colors">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50 px-2 py-1 shadow-lg flex justify-around items-center" id="mobile-nav">
+        <button onclick="switchTab('dashboard')" class="nav-btn-mobile flex flex-col items-center p-2 text-xs font-semibold text-blue-600" data-target="dashboard">
+            <i data-lucide="trending-up" class="w-5 h-5"></i><span>แดชบอร์ด</span>
+        </button>
+        <button onclick="switchTab('form')" class="nav-btn-mobile flex flex-col items-center p-2 text-xs font-semibold text-slate-500" data-target="form">
+            <i data-lucide="plus" class="w-5 h-5"></i><span>บันทึก</span>
+        </button>
+        <button onclick="switchTab('list')" class="nav-btn-mobile flex flex-col items-center p-2 text-xs font-semibold text-slate-500" data-target="list">
+            <i data-lucide="list" class="w-5 h-5"></i><span>ประวัติ</span>
+        </button>
+        <button onclick="switchTab('calculator')" class="nav-btn-mobile flex flex-col items-center p-2 text-xs font-semibold text-slate-500" data-target="calculator">
+            <i data-lucide="calculator" class="w-5 h-5"></i><span>คำนวณ</span>
+        </button>
+        <button onclick="switchTab('ai')" class="nav-btn-mobile flex flex-col items-center p-2 text-xs font-semibold text-slate-500" data-target="ai">
+            <i data-lucide="bot" class="w-5 h-5"></i><span>AI</span>
+        </button>
+    </nav>
+
+    <script>
+        // Data Setup
+        const INITIAL_RECORDS = [
+            { id: 'rec-1', record_month: '2024-01', elec_peak_kw: 1250, elec_kvar: 650, elec_kwh: 450000, elec_cost: 1800000, fuel_kg: 5000, fuel_cost: 45000, oil_litre: 2500, oil_cost: 75000, water_m3: 3200, water_cost: 64000, solar_kwh: 85000, solar_cost: 0, sub_waste_kwh: 120000, sub_waste_cost: 480000, sub_s1_s4_kwh: 90000, sub_s1_s4_cost: 360000, sub_s5_s7_kwh: 75000, sub_s5_s7_cost: 300000, sub_s8_s10_kwh: 65000, sub_s8_s10_cost: 260000, sub_crane_kwh: 50000, sub_crane_cost: 200000 },
+            { id: 'rec-2', record_month: '2024-02', elec_peak_kw: 1300, elec_kvar: 630, elec_kwh: 480000, elec_cost: 1920000, fuel_kg: 5200, fuel_cost: 46800, oil_litre: 2800, oil_cost: 84000, water_m3: 3400, water_cost: 68000, solar_kwh: 95000, solar_cost: 0, sub_waste_kwh: 125000, sub_waste_cost: 500000, sub_s1_s4_kwh: 95000, sub_s1_s4_cost: 380000, sub_s5_s7_kwh: 80000, sub_s5_s7_cost: 320000, sub_s8_s10_kwh: 70000, sub_s8_s10_cost: 280000, sub_crane_kwh: 55000, sub_crane_cost: 220000 },
+            { id: 'rec-3', record_month: '2024-03', elec_peak_kw: 1420, elec_kvar: 950, elec_kwh: 510000, elec_cost: 2150000, fuel_kg: 5500, fuel_cost: 51000, oil_litre: 3100, oil_cost: 96000, water_m3: 3900, water_cost: 78000, solar_kwh: 110000, solar_cost: 0, sub_waste_kwh: 135000, sub_waste_cost: 560000, sub_s1_s4_kwh: 102000, sub_s1_s4_cost: 410000, sub_s5_s7_kwh: 88000, sub_s5_s7_cost: 350000, sub_s8_s10_kwh: 75000, sub_s8_s10_cost: 300000, sub_crane_kwh: 60000, sub_crane_cost: 240000 }
+        ];
+
+        let records = [];
+        let chartViewMode = 'month'; // month or year
+        let donutViewMode = 'month'; // month or year
+        let chatMessages = [{ role: 'model', text: 'สวัสดีครับ! ผมคือ AI Energy & Cost Consultant ประจำโรงงาน ยินดีช่วยวิเคราะห์แนวโน้มการใช้ไฟฟ้า เชื้อเพลิง แนะนำการบริหาร Peak Demand ตรวจสอบค่ากิโลวาร์ (kVAR) และประเมินความคุ้มค่า Solar Cell ครับ' }];
+        let isAiLoading = false;
+        
+        let barChartInstance = null;
+        let donutChartInstance = null;
+
+        // Init function
+        window.onload = function() {
+            lucide.createIcons();
+            loadRecords();
+            initDateDefault();
+            updateAllViews();
+            renderChat();
+            runCalculators();
+        };
+
+        function getSafeNum(val) { return Number(val) || 0; }
+        
+        function formatNumber(num, decimals = 0) {
+            return num.toLocaleString('th-TH', { maximumFractionDigits: decimals });
+        }
+
+        function formatThaiMonth(recordMonthStr) {
+            if (!recordMonthStr || !recordMonthStr.includes('-')) return recordMonthStr || '';
+            const parts = recordMonthStr.split('-');
+            const monthNum = parseInt(parts[1], 10);
+            const thaiMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            if (monthNum >= 1 && monthNum <= 12) {
+                const yearShort = parts[0] ? ` (${parts[0].slice(2)})` : '';
+                return `${thaiMonths[monthNum]}${yearShort}`;
+            }
+            return recordMonthStr;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            toast.style.transform = 'translateY(0)';
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.transform = 'translateY(-150%)';
+                toast.style.opacity = '0';
+            }, 3500);
+        }
+
+        function switchTab(tabId) {
+            // Hide all contents
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            // Show target
+            document.getElementById(`view-${tabId}`).classList.add('active');
+            
+            // Update Desktop Nav styles
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if(btn.dataset.target === tabId) {
+                    btn.classList.add('border-blue-600', 'text-blue-600');
+                    btn.classList.remove('border-transparent', 'text-slate-500');
+                } else {
+                    btn.classList.remove('border-blue-600', 'text-blue-600');
+                    btn.classList.add('border-transparent', 'text-slate-500');
+                }
+            });
+
+            // Update Mobile Nav styles
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                if(btn.dataset.target === tabId) {
+                    btn.classList.add('text-blue-600');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    btn.classList.remove('text-blue-600');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+
+            // Re-render chart if switching to dashboard to handle canvas sizing issue
+            if(tabId === 'dashboard') {
+                updateDashboardCharts();
+            }
+        }
+
+        function loadRecords() {
+            try {
+                const local = localStorage.getItem('smart_factory_records');
+                records = local ? JSON.parse(local) : INITIAL_RECORDS;
+            } catch (e) {
+                records = INITIAL_RECORDS;
+            }
+        }
+
+        function saveRecords() {
+            localStorage.setItem('smart_factory_records', JSON.stringify(records));
+        }
+
+        function initDateDefault() {
+            const d = new Date();
+            const yyyy = d.getFullYear();
+            let mm = d.getMonth() + 1;
+            if(mm < 10) mm = `0${mm}`;
+            document.getElementById('f_record_month').value = `${yyyy}-${mm}`;
+        }
+
+        function updateAllViews() {
+            updateDashboardView();
+            renderTable();
+        }
+
+        function updateDashboardView() {
+            const filterValue = document.getElementById('filter-month').value;
+            let filteredRecords = records;
+            
+            if(filterValue) {
+                filteredRecords = records.filter(r => r.record_month === filterValue);
+                document.getElementById('clear-filter-btn').classList.remove('hidden');
+            } else {
+                document.getElementById('clear-filter-btn').classList.add('hidden');
+            }
+
+            const latestRecord = filteredRecords[filteredRecords.length - 1] || {};
+            
+            // KPIs
+            document.getElementById('dash-elec-kwh').innerText = formatNumber(getSafeNum(latestRecord.elec_kwh));
+            document.getElementById('dash-solar-kwh').innerText = formatNumber(getSafeNum(latestRecord.solar_kwh));
+            document.getElementById('dash-fuel-kg').innerText = formatNumber(getSafeNum(latestRecord.fuel_kg));
+            document.getElementById('dash-oil-litre').innerText = formatNumber(getSafeNum(latestRecord.oil_litre));
+            document.getElementById('dash-water-m3').innerText = formatNumber(getSafeNum(latestRecord.water_m3));
+
+            // Costs
+            const totalElec = getSafeNum(latestRecord.elec_cost);
+            const totalFuel = getSafeNum(latestRecord.fuel_cost) + getSafeNum(latestRecord.oil_cost);
+            const totalWater = getSafeNum(latestRecord.water_cost);
+            const grandTotal = totalElec + totalFuel + totalWater;
+
+            document.getElementById('dash-month-badge').innerText = `สรุปต้นทุนรวมรอบเดือน: ${latestRecord.record_month ? formatThaiMonth(latestRecord.record_month) : 'ปัจจุบัน'}`;
+            document.getElementById('dash-total-cost').innerText = `฿${formatNumber(grandTotal)}`;
+            document.getElementById('dash-elec-cost').innerText = `฿${formatNumber(totalElec)}`;
+            document.getElementById('dash-fuel-oil-cost').innerText = `฿${formatNumber(totalFuel)}`;
+            document.getElementById('dash-water-cost').innerText = `฿${formatNumber(totalWater)}`;
+
+            // KVAR Warning
+            const kw = getSafeNum(latestRecord.elec_peak_kw);
+            const kvar = getSafeNum(latestRecord.elec_kvar);
+            const maxAllowed = kw * 0.6197;
+            const isKvarExcess = (kvar > maxAllowed && maxAllowed > 0);
+            
+            const alertDiv = document.getElementById('kvar-alert');
+            if (isKvarExcess) {
+                const pf = (kw / Math.sqrt(kw * kw + kvar * kvar)).toFixed(2);
+                document.getElementById('kvar-alert-title').innerText = `แจ้งเตือน kVAR สูงเกินเกณฑ์มาตรฐาน (kVAR = ${kvar} / เกณฑ์สูงสุด ${Math.round(maxAllowed)} kVAR)`;
+                document.getElementById('kvar-alert-desc').innerText = `กิโลวาร์ส่วนเกินประมาณ ${Math.round(kvar - maxAllowed)} kVAR (PF ≈ ${pf}) อาจถูกคิดค่าปรับกิโลวาร์จาก PEA/MEA อัตรา 56.07 บาท/kVAR`;
+                alertDiv.classList.remove('hidden');
+                alertDiv.classList.add('flex');
+            } else {
+                alertDiv.classList.add('hidden');
+                alertDiv.classList.remove('flex');
+            }
+
+            updateDashboardCharts(filteredRecords);
+        }
+
+        function clearFilter() {
+            document.getElementById('filter-month').value = '';
+            updateDashboardView();
+        }
+
+        function setChartViewMode(mode) {
+            chartViewMode = mode;
+            // Update Buttons
+            document.getElementById('btn-chart-month').className = mode === 'month' ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-white text-blue-600 shadow-sm' : 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600';
+            document.getElementById('btn-chart-year').className = mode === 'year' ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-white text-blue-600 shadow-sm' : 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600';
+            updateDashboardView();
+        }
+
+        function setDonutViewMode(mode) {
+            donutViewMode = mode;
+            document.getElementById('btn-donut-month').className = mode === 'month' ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-white text-blue-600 shadow-sm' : 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600';
+            document.getElementById('btn-donut-year').className = mode === 'year' ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-white text-blue-600 shadow-sm' : 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600';
+            updateDashboardView();
+        }
+
+        function updateDashboardCharts(filteredRecordsData = records) {
+            const chartData = [];
+            
+            // Process Bar Chart Data
+            if (chartViewMode === 'year') {
+                const map = {};
+                records.forEach(r => {
+                    const year = r.record_month ? r.record_month.slice(0, 4) : 'unknown';
+                    if (!map[year]) map[year] = { label: `ปี ${year}`, elec: 0, solar: 0 };
+                    map[year].elec += getSafeNum(r.elec_kwh);
+                    map[year].solar += getSafeNum(r.solar_kwh);
+                });
+                Object.values(map).sort((a,b)=> a.label.localeCompare(b.label)).forEach(d => chartData.push(d));
+            } else {
+                filteredRecordsData.forEach(r => {
+                    chartData.push({ label: formatThaiMonth(r.record_month), elec: getSafeNum(r.elec_kwh), solar: getSafeNum(r.solar_kwh) });
+                });
+            }
+
+            if (barChartInstance) barChartInstance.destroy();
+            const ctxBar = document.getElementById('barChartCanvas').getContext('2d');
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: chartData.map(d => d.label),
+                    datasets: [
+                        { label: 'ไฟฟ้าหลัก (kWh)', data: chartData.map(d => d.elec), backgroundColor: '#3b82f6', borderRadius: 6 },
+                        { label: 'Solar Cell (kWh)', data: chartData.map(d => d.solar), backgroundColor: '#10b981', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { borderDash: [3, 3], color: '#f1f5f9' }, beginAtZero: true }
+                    }
+                }
+            });
+
+            // Process Donut Chart Data
+            const latestRecord = filteredRecordsData[filteredRecordsData.length - 1] || {};
+            let donutValues = [0,0,0,0,0];
+            const labels = ['อบกาก', 'โกดัง S1-S4', 'โกดัง S5-S7', 'โกดัง S8-S10', 'โรงเครน'];
+            
+            if (donutViewMode === 'month') {
+                donutValues = [
+                    getSafeNum(latestRecord.sub_waste_kwh), getSafeNum(latestRecord.sub_s1_s4_kwh),
+                    getSafeNum(latestRecord.sub_s5_s7_kwh), getSafeNum(latestRecord.sub_s8_s10_kwh), getSafeNum(latestRecord.sub_crane_kwh)
+                ];
+            } else {
+                records.forEach(r => {
+                    donutValues[0] += getSafeNum(r.sub_waste_kwh); donutValues[1] += getSafeNum(r.sub_s1_s4_kwh);
+                    donutValues[2] += getSafeNum(r.sub_s5_s7_kwh); donutValues[3] += getSafeNum(r.sub_s8_s10_kwh);
+                    donutValues[4] += getSafeNum(r.sub_crane_kwh);
+                });
+            }
+
+            const totalDonut = donutValues.reduce((a,b)=>a+b, 0);
+            if (donutChartInstance) donutChartInstance.destroy();
+            
+            if (totalDonut > 0) {
+                document.getElementById('donut-empty-msg').classList.add('hidden');
+                document.getElementById('donutChartCanvas').style.display = 'block';
+                const ctxDonut = document.getElementById('donutChartCanvas').getContext('2d');
+                donutChartInstance = new Chart(ctxDonut, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{ data: donutValues, backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'], borderWidth: 0 }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, cutout: '70%',
+                        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } }
+                    }
+                });
+            } else {
+                document.getElementById('donutChartCanvas').style.display = 'none';
+                document.getElementById('donut-empty-msg').classList.remove('hidden');
+            }
+        }
+
+        function handleAddRecord(e) {
+            e.preventDefault();
+            const newRecord = {
+                id: `rec-${Date.now()}`,
+                record_month: document.getElementById('f_record_month').value,
+                elec_kwh: document.getElementById('f_elec_kwh').value,
+                elec_cost: document.getElementById('f_elec_cost').value,
+                elec_peak_kw: document.getElementById('f_elec_peak_kw').value,
+                elec_kvar: document.getElementById('f_elec_kvar').value,
+                solar_kwh: document.getElementById('f_solar_kwh').value,
+                fuel_kg: document.getElementById('f_fuel_kg').value,
+                fuel_cost: document.getElementById('f_fuel_cost').value,
+                oil_litre: document.getElementById('f_oil_litre').value,
+                oil_cost: document.getElementById('f_oil_cost').value,
+                water_m3: document.getElementById('f_water_m3').value,
+                water_cost: document.getElementById('f_water_cost').value,
+                sub_waste_kwh: document.getElementById('f_sub_waste_kwh').value,
+                sub_waste_cost: document.getElementById('f_sub_waste_cost').value,
+                sub_s1_s4_kwh: document.getElementById('f_sub_s1_s4_kwh').value,
+                sub_s1_s4_cost: document.getElementById('f_sub_s1_s4_cost').value,
+                sub_s5_s7_kwh: document.getElementById('f_sub_s5_s7_kwh').value,
+                sub_s5_s7_cost: document.getElementById('f_sub_s5_s7_cost').value,
+                sub_s8_s10_kwh: document.getElementById('f_sub_s8_s10_kwh').value,
+                sub_s8_s10_cost: document.getElementById('f_sub_s8_s10_cost').value,
+                sub_crane_kwh: document.getElementById('f_sub_crane_kwh').value,
+                sub_crane_cost: document.getElementById('f_sub_crane_cost').value
+            };
+
+            // Auto increment month for next input
+            let [y, m] = newRecord.record_month.split('-').map(Number);
+            m++; if(m > 12) { m = 1; y++; }
+            
+            records.push(newRecord);
+            records.sort((a,b) => a.record_month.localeCompare(b.record_month));
+            saveRecords();
+            
+            resetForm();
+            document.getElementById('f_record_month').value = `${y}-${m.toString().padStart(2, '0')}`;
+            
+            updateAllViews();
+            showToast('บันทึกข้อมูลเรียบร้อยแล้ว!');
+            switchTab('list');
+        }
+
+        function resetForm() {
+            document.getElementById('record-form').reset();
+            initDateDefault();
+        }
+
+        function deleteRecord(id) {
+            records = records.filter(r => r.id !== id);
+            saveRecords();
+            updateAllViews();
+            showToast('ลบข้อมูลเรียบร้อยแล้ว');
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-slate-400">ยังไม่มีข้อมูลในระบบ</td></tr>`;
+                return;
+            }
+            
+            tbody.innerHTML = records.map(r => {
+                const allowedKvar = getSafeNum(r.elec_peak_kw) * 0.6197;
+                const isExcess = getSafeNum(r.elec_kvar) > allowedKvar && allowedKvar > 0;
+                return `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="p-4 font-bold text-slate-800">${formatThaiMonth(r.record_month)}</td>
+                    <td class="p-4">${formatNumber(getSafeNum(r.elec_peak_kw))}</td>
+                    <td class="p-4 font-semibold ${isExcess ? 'text-amber-600 font-bold' : 'text-slate-700'}">${r.elec_kvar ? formatNumber(getSafeNum(r.elec_kvar)) : '-'}</td>
+                    <td class="p-4">${formatNumber(getSafeNum(r.elec_kwh))}</td>
+                    <td class="p-4 font-semibold text-slate-800">฿${formatNumber(getSafeNum(r.elec_cost))}</td>
+                    <td class="p-4 text-emerald-600 font-semibold">${formatNumber(getSafeNum(r.solar_kwh))}</td>
+                    <td class="p-4">${formatNumber(getSafeNum(r.fuel_kg))}</td>
+                    <td class="p-4">${formatNumber(getSafeNum(r.oil_litre))}</td>
+                    <td class="p-4">${formatNumber(getSafeNum(r.water_m3))}</td>
+                    <td class="p-4 text-center">
+                        <button onclick="deleteRecord('${r.id}')" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors" title="ลบข้อมูล">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function exportCSV() {
+            if (records.length === 0) {
+                showToast('ไม่มีข้อมูลสำหรับส่งออก');
+                return;
+            }
+            const headers = ["รอบเดือน", "Peak(kW)", "กิโลวาร์(kVAR)", "ไฟฟ้าหลัก(kWh)", "ค่าไฟฟ้า(บาท)", "ไม้ฟืน(กก.)", "ค่าฟืน(บาท)", "น้ำมัน(ลิตร)", "ค่าน้ำมัน(บาท)", "น้ำ(คิว)", "ค่าน้ำ(บาท)", "Solar(kWh)", "อบกาก(kWh)", "S1-S4(kWh)", "S5-S7(kWh)", "S8-S10(kWh)", "โรงเครน(kWh)"];
+            const rows = records.map(r => [
+                r.record_month, r.elec_peak_kw, r.elec_kvar, r.elec_kwh, r.elec_cost, r.fuel_kg, r.fuel_cost, r.oil_litre, r.oil_cost,
+                r.water_m3, r.water_cost, r.solar_kwh, r.sub_waste_kwh, r.sub_s1_s4_kwh, r.sub_s5_s7_kwh, r.sub_s8_s10_kwh, r.sub_crane_kwh
+            ]);
+
+            const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Energy_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('ดาวน์โหลดรายงาน CSV สำเร็จ');
+        }
+
+        function runCalculators() {
+            // Tariff
+            const type = document.getElementById('calcTariffType').value;
+            const kwh = getSafeNum(document.getElementById('calcKwh').value);
+            const peakKw = getSafeNum(document.getElementById('calcPeakKw').value);
+            const kvar = getSafeNum(document.getElementById('calcKvarVal').value);
+
+            let cost = 0;
+            if (type === 'normal') {
+                cost = kwh * 4.35; 
+            } else {
+                const peakKwh = kwh * 0.45;
+                const offPeakKwh = kwh * 0.55;
+                const demandCharge = peakKw * 132.93;
+                const energyCharge = (peakKwh * 5.7982) + (offPeakKwh * 2.6369);
+                cost = demandCharge + energyCharge;
+            }
+            const vat = cost * 0.07;
+            const totalWithVat = cost + vat;
+
+            const allowedKvar = peakKw * 0.6197;
+            const excessKvar = Math.max(0, kvar - allowedKvar);
+            const pfPenalty = excessKvar * 56.07;
+            const approxPf = (peakKw && kvar) ? (peakKw / Math.sqrt(peakKw*peakKw + kvar*kvar)).toFixed(2) : '1.00';
+
+            document.getElementById('calcKvarDesc').innerText = `เกณฑ์ไม่เกิน 61.97% ของ Peak Demand (${Math.round(allowedKvar)} kVAR | PF ≈ ${approxPf})`;
+            document.getElementById('res-baseCost').innerText = `฿${formatNumber(cost)}`;
+            document.getElementById('res-vat').innerText = `฿${formatNumber(vat)}`;
+            document.getElementById('res-total').innerText = `฿${formatNumber(totalWithVat + pfPenalty)}`;
+
+            const kvarCont = document.getElementById('res-kvar-container');
+            if (pfPenalty > 0) {
+                kvarCont.innerHTML = `<div class="flex justify-between text-amber-700 font-medium bg-amber-100/50 p-2 rounded-xl"><span>ประมาณการค่าปรับ kVAR ส่วนเกิน (${Math.round(excessKvar)} kVAR @ ฿56.07):</span><span class="font-bold">+฿${formatNumber(pfPenalty)}</span></div>`;
+            } else {
+                kvarCont.innerHTML = `<div class="flex justify-between text-emerald-700 font-medium bg-emerald-50 p-2 rounded-xl text-xs"><span>สถานะ kVAR:</span><span class="font-bold">อยู่ในเกณฑ์มาตรฐาน (ไม่มีค่าปรับ)</span></div>`;
+            }
+
+            // Solar
+            const kwp = getSafeNum(document.getElementById('solarSizeKwp').value);
+            const costPer = getSafeNum(document.getElementById('solarCostPerKwp').value);
+            const inv = kwp * costPer;
+            const annualKwh = kwp * 4.0 * 365;
+            const annualSavings = annualKwh * 4.2;
+            const payback = annualSavings > 0 ? (inv / annualSavings).toFixed(1) : 'N/A';
+
+            document.getElementById('roi-inv').innerText = `฿${formatNumber(inv)}`;
+            document.getElementById('roi-kwh').innerText = `~${formatNumber(annualKwh)} kWh`;
+            document.getElementById('roi-savings').innerText = `~฿${formatNumber(annualSavings)}`;
+            document.getElementById('roi-years').innerText = `${payback} ปี`;
+        }
+
+        function renderChat() {
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = chatMessages.map(msg => `
+                <div class="flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}">
+                    ${msg.role === 'model' ? `<div class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold shadow-md">AI</div>` : ''}
+                    <div class="p-4 rounded-2xl text-sm max-w-[80%] leading-relaxed whitespace-pre-line ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none shadow-md shadow-blue-500/20' : 'bg-slate-100 text-slate-800 rounded-tl-none'}">
+                        ${msg.text}
+                    </div>
+                </div>
+            `).join('');
+
+            if(isAiLoading) {
+                container.innerHTML += `
+                <div class="flex gap-3 items-center text-slate-400 text-xs italic mt-2">
+                    <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-blue-600"></i> AI กำลังวิเคราะห์ข้อมูลพลังงาน...
+                </div>`;
+                lucide.createIcons();
+            }
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleSendMessage(customPrompt = null) {
+            const inputEl = document.getElementById('chat-input');
+            const promptToSend = customPrompt || inputEl.value;
+            
+            if (!promptToSend.trim() || isAiLoading) return;
+
+            chatMessages.push({ role: 'user', text: promptToSend });
+            if(!customPrompt) inputEl.value = '';
+            
+            isAiLoading = true;
+            renderChat();
+
+            setTimeout(() => {
+                const latestRecord = records[records.length - 1] || {};
+                const kw = getSafeNum(latestRecord.elec_peak_kw);
+                const kvar = getSafeNum(latestRecord.elec_kvar);
+                const allowed = kw * 0.6197;
+                const isEx = kvar > allowed && allowed > 0;
+                const pf = (kw && kvar) ? (kw / Math.sqrt(kw*kw + kvar*kvar)).toFixed(2) : 'N/A';
+                const mth = formatThaiMonth(latestRecord.record_month) || 'ปัจจุบัน';
+
+                let aiReply = "จากการวิเคราะห์ข้อมูลพลังงานของโรงงานล่าสุด:";
+                if (promptToSend.includes('สถิติ') || promptToSend.includes('ภาพรวม')) {
+                    aiReply = `📊 **วิเคราะห์สถิติล่าสุด (${mth}):**\n` +
+                    `• การใช้ไฟฟ้าหลัก: ${formatNumber(getSafeNum(latestRecord.elec_kwh))} kWh (ค่าไฟ ฿${formatNumber(getSafeNum(latestRecord.elec_cost))})\n` +
+                    `• ผลิตไฟจาก Solar Cell: ${formatNumber(getSafeNum(latestRecord.solar_kwh))} kWh ช่วยลดค่าไฟได้ประมาณ 15-20%\n` +
+                    `• ค่ากิโลวาร์ (kVAR): ${kvar || 'N/A'} kVAR (PF ประมาณ ${pf}) ${isEx ? `⚠️ (เกินเกณฑ์ แนะนำปรับปรุง)` : '✅ (อยู่ในเกณฑ์)'}`;
+                } else if (promptToSend.includes('Peak') || promptToSend.includes('ลด')) {
+                    aiReply = `⚡ **แนวทางการลด Peak Demand:**\n1. กระจายเวลาเดินเครื่องจักรโหลดใหญ่\n2. ติดตั้งระบบ Peak Shaving Control\n3. ย้ายการผลิตไปช่วง Off-Peak`;
+                } else if (promptToSend.includes('Solar') || promptToSend.includes('คุ้มค่า')) {
+                    aiReply = `☀️ **ประเมินความคุ้มค่า Solar:**\n• ประหยัดค่าไฟได้เฉลี่ยเดือนละ 85,000 - 110,000 kWh\n• คืนทุนภายใน 4.2 - 4.8 ปี\n• แนะนำให้ล้างแผงทุก 6 เดือน`;
+                } else if (promptToSend.includes('kVAR') || promptToSend.includes('กิโลวาร์')) {
+                    aiReply = `💡 **คำแนะนำด้านค่ากิโลวาร์ (kVAR):**\n• PEA คิดค่าปรับเมื่อ kVAR > 61.97% ของ Peak kW\n• อัตราปรับ 56.07 บาท/kVAR\n• หากค่าเกินควรตรวจเช็ค Capacitor Bank`;
+                } else {
+                    aiReply = `💡 **ข้อแนะนำด้านพลังงาน:**\nพบว่าต้นทุนส่วนใหญ่มาจากค่าไฟฟ้า 80-85%\nการคุม kVAR และ Peak Demand คือจุดที่ช่วยลดค่าใช้จ่ายได้เร็วที่สุดครับ`;
+                }
+
+                chatMessages.push({ role: 'model', text: aiReply });
+                isAiLoading = false;
+                renderChat();
+            }, 1000);
+        }
+
+        // Handle URL copy sharing
+        function handleShareLink() {
+            const url = window.location.href;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => showToast('คัดลอกลิงก์แชร์สำเร็จ!'));
+            } else {
+                showToast('เบราว์เซอร์ไม่รองรับการคัดลอก');
+            }
+        }
+    </script>
+</body>
+</html>
